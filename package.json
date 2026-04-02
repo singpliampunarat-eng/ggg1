@@ -1,0 +1,20 @@
+{
+  "name": "tellonym-inbox-dashboard",
+  "version": "2.0.0",
+  "description": "Private Tellonym inbox dashboard with Gemini + Instagram",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.12.0",
+    "@supabase/supabase-js": "^2.43.0",
+    "canvas": "^2.11.2",
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

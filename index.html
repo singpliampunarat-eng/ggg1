@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Inbox — Private Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#080810;--surface:#10101a;--surface2:#17172400;
+      --border:#1e1e2e;--amber:#f5a623;--amber-dim:#a06b0f;
+      --amber-glow:rgba(245,166,35,.09);
+      --green:#2ed573;--red:#ff4757;--blue:#5352ed;--purple:#a29bfe;
+      --text:#e0e0f0;--muted:#4a4a64;
+      --mono:'Space Mono',monospace;--sans:'Syne',sans-serif;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100vh;overflow-x:hidden}
+
+    /* scanlines */
+    body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.035) 2px,rgba(0,0,0,.035) 4px);pointer-events:none;z-index:999}
+
+    /* ── HEADER ── */
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(8,8,16,.94);backdrop-filter:blur(16px);z-index:100}
+    .logo{font-family:var(--sans);font-weight:800;font-size:1rem;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
+    .logo em{color:var(--muted);font-style:normal;font-weight:400}
+    .header-right{display:flex;align-items:center;gap:16px}
+    .live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+    .live-dot.off{background:var(--red);animation:none}
+    @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(46,213,115,.4)}50%{box-shadow:0 0 0 5px rgba(46,213,115,0)}}
+    #sync-btn{background:transparent;border:1px solid var(--amber-dim);color:var(--amber);font-family:var(--mono);font-size:.7rem;padding:6px 13px;cursor:pointer;letter-spacing:.08em;text-transform:uppercase;transition:all .2s}
+    #sync-btn:hover{background:var(--amber-glow)}
+    #sync-btn:disabled{opacity:.4;cursor:not-allowed}
+    #last-sync{font-size:.66rem;color:var(--muted)}
+
+    /* ── STATS ── */
+    .stats-bar{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border)}
+    .stat{padding:14px 24px;border-right:1px solid var(--border)}
+    .stat:last-child{border-right:none}
+    .stat-lbl{font-size:.6rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:5px}
+    .stat-val{font-family:var(--sans);font-size:1.6rem;font-weight:800;line-height:1}
+    .stat-val.amber{color:var(--amber)}
+    .stat-val.green{color:var(--green)}
+    .stat-val.red{color:var(--red)}
+    .stat-val.muted{color:var(--muted)}
+
+    /* ── LAYOUT ── */
+    .main{display:grid;grid-template-columns:220px 1fr 340px;min-height:calc(100vh - 113px)}
+
+    /* ── SIDEBAR ── */
+    aside{border-right:1px solid var(--border);padding:20px 0;position:sticky;top:57px;height:calc(100vh - 57px);overflow-y:auto}
+    .s-label{font-size:.6rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;padding:0 18px;margin:16px 0 6px}
+    .s-btn{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:none;color:var(--text);font-family:var(--mono);font-size:.78rem;padding:8px 18px;cursor:pointer;transition:background .15s}
+    .s-btn:hover{background:var(--surface)}
+    .s-btn.active{background:var(--amber-glow);color:var(--amber);border-left:2px solid var(--amber)}
+    .s-count{background:#1a1a2a;color:var(--muted);font-size:.62rem;padding:2px 7px;border-radius:20px}
+    .s-btn.active .s-count{background:var(--amber-glow);color:var(--amber)}
+    .search-wrap{padding:0 18px;margin-bottom:8px}
+    .search-wrap input{width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:.76rem;padding:7px 11px;outline:none;transition:border-color .2s}
+    .search-wrap input:focus{border-color:var(--amber-dim)}
+    .search-wrap input::placeholder{color:var(--muted)}
+
+    /* Category filter pills */
+    .cat-pills{display:flex;flex-direction:column;gap:2px}
+    .cat-pill{display:flex;align-items:center;gap:8px;padding:7px 18px;background:none;border:none;color:var(--text);font-family:var(--mono);font-size:.75rem;cursor:pointer;transition:background .15s;text-align:left}
+    .cat-pill:hover{background:var(--surface)}
+    .cat-pill.active{background:var(--surface);font-weight:700}
+    .cat-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+    /* ── MESSAGES ── */
+    .panel{overflow-y:auto;max-height:calc(100vh - 113px)}
+    .panel-hdr{padding:14px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);z-index:10}
+    .panel-title{font-family:var(--sans);font-size:.85rem;font-weight:600}
+    .panel-meta{font-size:.68rem;color:var(--muted)}
+
+    .msg-card{padding:18px 24px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;animation:fadeIn .25s ease both;position:relative}
+    .msg-card:hover{background:var(--surface)}
+    .msg-card.selected{background:var(--amber-glow);border-left:2px solid var(--amber)}
+    .msg-card.status-accepted{border-left:2px solid var(--green)}
+    .msg-card.status-rejected{opacity:.45}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+    .msg-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;gap:8px}
+    .cat-badge{font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:2px;font-weight:700;flex-shrink:0}
+    .msg-time{font-size:.65rem;color:var(--muted)}
+    .msg-txt{font-size:.83rem;line-height:1.6;color:var(--text);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .msg-bot{margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .status-pill{font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;font-weight:700}
+    .status-pill.pending{border:1px solid var(--muted);color:var(--muted)}
+    .status-pill.accepted{border:1px solid var(--green);color:var(--green)}
+    .status-pill.rejected{border:1px solid var(--red);color:var(--red)}
+    .likes{font-size:.68rem;color:var(--muted)}
+    .unread-dot{width:6px;height:6px;background:var(--amber);border-radius:50%}
+
+    /* ── DETAIL PANEL ── */
+    .detail{border-left:1px solid var(--border);padding:0;overflow-y:auto;max-height:calc(100vh - 113px)}
+    .detail-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--muted);font-size:.8rem;gap:12px;text-align:center;padding:24px}
+    .detail-empty-icon{font-size:3rem;opacity:.2}
+
+    .detail-inner{padding:24px}
+    .detail-img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border:1px solid var(--border);margin-bottom:18px;background:var(--surface)}
+    .detail-img-placeholder{width:100%;aspect-ratio:1;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.75rem;margin-bottom:18px}
+    .detail-cat-badge{display:inline-block;font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:2px;font-weight:700;margin-bottom:14px}
+    .detail-content{font-size:.9rem;line-height:1.7;margin-bottom:18px}
+    .detail-meta{font-size:.68rem;color:var(--muted);margin-bottom:22px;line-height:1.9}
+    .detail-meta strong{color:var(--text)}
+    .gemini-reason{font-size:.72rem;color:var(--muted);font-style:italic;padding:10px 14px;border-left:2px solid var(--border);margin-bottom:20px;line-height:1.6}
+
+    /* Action buttons */
+    .action-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+    .btn{border:none;font-family:var(--mono);font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:14px 10px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:7px}
+    .btn:disabled{opacity:.4;cursor:not-allowed}
+    .btn-accept{background:var(--green);color:#000}
+    .btn-accept:hover:not(:disabled){background:#23b85d}
+    .btn-reject{background:transparent;border:1px solid var(--red);color:var(--red)}
+    .btn-reject:hover:not(:disabled){background:rgba(255,71,87,.12)}
+    .btn-regen{background:transparent;border:1px solid var(--border);color:var(--muted);grid-column:1/-1;font-size:.68rem;padding:8px}
+    .btn-regen:hover{border-color:var(--amber-dim);color:var(--amber)}
+
+    .ig-result{background:rgba(46,213,115,.08);border:1px solid rgba(46,213,115,.3);padding:12px 14px;font-size:.72rem;color:var(--green);line-height:1.7;margin-top:10px}
+    .err-result{background:rgba(255,71,87,.08);border:1px solid rgba(255,71,87,.3);padding:12px 14px;font-size:.72rem;color:var(--red);line-height:1.7;margin-top:10px}
+
+    /* spinner */
+    .spinner{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* empty / skeleton */
+    .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:280px;color:var(--muted);font-size:.78rem;gap:10px}
+    .empty-icon{font-size:2.5rem;opacity:.2}
+    .skel{background:#1a1a2a;animation:shimmer 1.4s infinite}
+    @keyframes shimmer{0%,100%{opacity:.5}50%{opacity:1}}
+    .skel-line{height:9px;margin-bottom:8px}
+
+    /* toast */
+    #toast{position:fixed;bottom:24px;right:24px;background:#1a1a2a;border:1px solid var(--border);border-left:3px solid var(--amber);padding:11px 16px;font-size:.76rem;display:none;z-index:9999;max-width:300px;animation:fadeUp .3s ease}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+    ::-webkit-scrollbar{width:3px}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">INBOX<em> // private</em></div>
+  <div class="header-right">
+    <div style="display:flex;align-items:center;gap:7px;font-size:.68rem;color:var(--muted)">
+      <div class="live-dot" id="live-dot"></div>
+      <span id="live-lbl">LIVE</span>
+    </div>
+    <div id="last-sync"></div>
+    <button id="sync-btn" onclick="manualSync()">↻ Sync</button>
+  </div>
+</header>
+
+<div class="stats-bar">
+  <div class="stat"><div class="stat-lbl">Total</div><div class="stat-val amber" id="s-total">—</div></div>
+  <div class="stat"><div class="stat-lbl">Pending</div><div class="stat-val amber" id="s-pending">—</div></div>
+  <div class="stat"><div class="stat-lbl">Accepted</div><div class="stat-val green" id="s-accepted">—</div></div>
+  <div class="stat"><div class="stat-lbl">Rejected</div><div class="stat-val red" id="s-rejected">—</div></div>
+  <div class="stat"><div class="stat-lbl">Last 24h</div><div class="stat-val muted" id="s-24h">—</div></div>
+</div>
+
+<div class="main">
+  <!-- SIDEBAR -->
+  <aside>
+    <div class="search-wrap">
+      <input type="text" id="q" placeholder="search…" oninput="render()"/>
+    </div>
+
+    <div class="s-label">Status</div>
+    <button class="s-btn active" onclick="setStatus('all',this)">All <span class="s-count" id="c-all">0</span></button>
+    <button class="s-btn" onclick="setStatus('pending',this)">Pending <span class="s-count" id="c-pending">0</span></button>
+    <button class="s-btn" onclick="setStatus('accepted',this)">Accepted <span class="s-count" id="c-accepted">0</span></button>
+    <button class="s-btn" onclick="setStatus('rejected',this)">Rejected <span class="s-count" id="c-rejected">0</span></button>
+
+    <div class="s-label" style="margin-top:18px">Category</div>
+    <div class="cat-pills" id="cat-pills"></div>
+  </aside>
+
+  <!-- MESSAGES LIST -->
+  <div class="panel" id="panel">
+    <div class="panel-hdr">
+      <div class="panel-title">Messages</div>
+      <div class="panel-meta" id="panel-meta">Loading…</div>
+    </div>
+    <div id="msg-list">
+      ${[1,2,3].map(()=>`<div style="padding:18px 24px;border-bottom:1px solid var(--border)"><div class="skel skel-line" style="width:70px;margin-bottom:12px"></div><div class="skel skel-line" style="width:100%"></div><div class="skel skel-line" style="width:70%"></div></div>`).join('')}
+    </div>
+  </div>
+
+  <!-- DETAIL -->
+  <div class="detail" id="detail">
+    <div class="detail-empty">
+      <div class="detail-empty-icon">◻</div>
+      <div>Select a message to review</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = window.location.origin;
+let msgs = [], selId = null, statusFilter = 'all', catFilter = 'all';
+
+const CATS = {
+  funny:      {label:'Funny / Meme',  color:'#f5a623'},
+  compliment: {label:'Compliment',    color:'#2ed573'},
+  question:   {label:'Question',      color:'#5352ed'},
+  advice:     {label:'Advice / Help', color:'#1e90ff'},
+  negative:   {label:'Negative',      color:'#ff4757'},
+  sensitive:  {label:'Sensitive',     color:'#ff6b81'},
+  other:      {label:'Other',         color:'#747d8c'},
+};
+
+// ── INIT ──
+async function init() {
+  await load();
+  setInterval(load, 60000);
+}
+
+async function load() {
+  try {
+    const r = await fetch(`${API}/api/messages`);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    msgs = d.messages || [];
+    render();
+    buildCatPills();
+    updateStats();
+    document.getElementById('last-sync').textContent = 'synced ' + rel(new Date().toISOString());
+    setOnline(true);
+  } catch(e) {
+    setOnline(false);
+    toast('⚠ ' + e.message);
+  }
+}
+
+async function manualSync() {
+  const btn = document.getElementById('sync-btn');
+  btn.disabled = true; btn.textContent = '↻ Syncing…';
+  try {
+    const r = await fetch(`${API}/api/sync`, {method:'POST'});
+    const d = await r.json();
+    toast(`✓ ${d.new_count ?? 0} new message(s) synced`);
+    await load();
+  } catch(e) { toast('✗ ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = '↻ Sync'; }
+}
+
+// ── RENDER LIST ──
+function render() {
+  const q = document.getElementById('q').value.toLowerCase();
+  let list = [...msgs];
+  if (statusFilter !== 'all') list = list.filter(m => m.status === statusFilter);
+  if (catFilter    !== 'all') list = list.filter(m => m.category === catFilter);
+  if (q) list = list.filter(m => m.content.toLowerCase().includes(q));
+
+  document.getElementById('panel-meta').textContent = `${list.length} message${list.length!==1?'s':''}`;
+
+  const el = document.getElementById('msg-list');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">◻</div><div>No messages</div></div>`;
+    return;
+  }
+
+  el.innerHTML = list.map((m,i) => {
+    const cat   = CATS[m.category] || CATS.other;
+    const delay = Math.min(i*20, 300);
+    return `
+    <div class="msg-card status-${m.status} ${selId===m.id?'selected':''}"
+         style="animation-delay:${delay}ms"
+         onclick="select('${m.id}')">
+      <div class="msg-top">
+        <span class="cat-badge" style="background:${cat.color}22;color:${cat.color};border:1px solid ${cat.color}55">${cat.label}</span>
+        <span class="msg-time">${rel(m.received_at)}</span>
+      </div>
+      <div class="msg-txt">${esc(m.content)}</div>
+      <div class="msg-bot">
+        <span class="status-pill ${m.status}">${m.status}</span>
+        ${m.likes ? `<span class="likes">♥ ${m.likes}</span>` : ''}
+        ${!m.is_read ? '<div class="unread-dot"></div>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── SELECT MESSAGE ──
+function select(id) {
+  selId = id;
+  render(); // re-render to update selected state
+  const m = msgs.find(x => x.id === id);
+  if (!m) return;
+  if (!m.is_read) {
+    m.is_read = true;
+    fetch(`${API}/api/messages/${id}/read`, {method:'PATCH'});
+  }
+  showDetail(m);
+}
+
+function showDetail(m) {
+  const cat = CATS[m.category] || CATS.other;
+  document.getElementById('detail').innerHTML = `
+  <div class="detail-inner">
+    ${m.screenshot_url
+      ? `<img class="detail-img" src="${m.screenshot_url}" alt="message card"/>`
+      : `<div class="detail-img-placeholder">Screenshot generating…</div>`}
+
+    <span class="detail-cat-badge" style="background:${cat.color}22;color:${cat.color};border:1px solid ${cat.color}55">
+      ${cat.label}
+    </span>
+
+    <div class="detail-content">${esc(m.content)}</div>
+
+    ${m.category ? `<div class="gemini-reason">✦ Gemini: categorized as <strong>${cat.label}</strong></div>` : ''}
+
+    <div class="detail-meta">
+      <strong>Received:</strong> ${new Date(m.received_at).toLocaleString('en-SG')}<br>
+      <strong>Likes:</strong> ${m.likes || 0}<br>
+      <strong>Status:</strong> ${m.status}<br>
+      ${m.ig_post_id ? `<strong>IG Post:</strong> ${m.ig_post_id}` : ''}
+    </div>
+
+    ${m.status === 'pending' ? `
+    <div class="action-row">
+      <button class="btn btn-accept" onclick="accept('${m.id}')">
+        ✓ Accept &amp; Post
+      </button>
+      <button class="btn btn-reject" onclick="reject('${m.id}')">
+        ✕ Reject
+      </button>
+    </div>
+    ` : m.status === 'accepted' ? `
+    <div class="ig-result">✓ Posted to Instagram<br>Post ID: ${m.ig_post_id||'—'}<br>At: ${m.ig_posted_at ? new Date(m.ig_posted_at).toLocaleString('en-SG') : '—'}</div>
+    ` : `
+    <div style="font-size:.75rem;color:var(--red);padding:10px 0">✕ Rejected — not posted</div>
+    `}
+  </div>`;
+}
+
+// ── ACTIONS ──
+async function accept(id) {
+  const btns = document.querySelectorAll('.btn');
+  btns.forEach(b => b.disabled = true);
+  const acceptBtn = document.querySelector('.btn-accept');
+  if (acceptBtn) { acceptBtn.innerHTML = '<span class="spinner"></span> Posting…'; }
+
+  try {
+    const r = await fetch(`${API}/api/messages/${id}/accept`, {method:'POST'});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    const m = msgs.find(x=>x.id===id);
+    if (m) { m.status='accepted'; m.ig_post_id=d.ig_post_id; m.ig_posted_at=new Date().toISOString(); }
+    toast('✓ Posted to Instagram!');
+    updateStats();
+    render();
+    showDetail(msgs.find(x=>x.id===id));
+  } catch(e) {
+    toast('✗ ' + e.message);
+    btns.forEach(b => b.disabled = false);
+    if (acceptBtn) acceptBtn.innerHTML = '✓ Accept &amp; Post';
+  }
+}
+
+async function reject(id) {
+  try {
+    await fetch(`${API}/api/messages/${id}/reject`, {method:'POST'});
+    const m = msgs.find(x=>x.id===id);
+    if (m) m.status = 'rejected';
+    toast('Message rejected');
+    updateStats();
+    render();
+    showDetail(msgs.find(x=>x.id===id));
+  } catch(e) { toast('✗ ' + e.message); }
+}
+
+// ── FILTERS ──
+function setStatus(s, btn) {
+  statusFilter = s;
+  document.querySelectorAll('.s-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function buildCatPills() {
+  const used = [...new Set(msgs.map(m=>m.category).filter(Boolean))];
+  const el   = document.getElementById('cat-pills');
+  el.innerHTML = `<button class="cat-pill ${catFilter==='all'?'active':''}" onclick="setCat('all',this)">
+    <div class="cat-dot" style="background:var(--muted)"></div>All
+  </button>` + used.map(c => {
+    const cat = CATS[c] || CATS.other;
+    return `<button class="cat-pill ${catFilter===c?'active':''}" onclick="setCat('${c}',this)">
+      <div class="cat-dot" style="background:${cat.color}"></div>${cat.label}
+    </button>`;
+  }).join('');
+}
+
+function setCat(c, btn) {
+  catFilter = c;
+  document.querySelectorAll('.cat-pill').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+// ── STATS ──
+function updateStats() {
+  document.getElementById('s-total').textContent    = msgs.length;
+  document.getElementById('s-pending').textContent  = msgs.filter(m=>m.status==='pending').length;
+  document.getElementById('s-accepted').textContent = msgs.filter(m=>m.status==='accepted').length;
+  document.getElementById('s-rejected').textContent = msgs.filter(m=>m.status==='rejected').length;
+  const day = 24*60*60*1000;
+  document.getElementById('s-24h').textContent = msgs.filter(m=>Date.now()-new Date(m.received_at)<day).length;
+
+  document.getElementById('c-all').textContent      = msgs.length;
+  document.getElementById('c-pending').textContent  = msgs.filter(m=>m.status==='pending').length;
+  document.getElementById('c-accepted').textContent = msgs.filter(m=>m.status==='accepted').length;
+  document.getElementById('c-rejected').textContent = msgs.filter(m=>m.status==='rejected').length;
+}
+
+// ── HELPERS ──
+function setOnline(on) {
+  document.getElementById('live-dot').className = 'live-dot' + (on?'':' off');
+  document.getElementById('live-lbl').textContent = on?'LIVE':'OFFLINE';
+}
+
+function rel(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso), now = Date.now(), diff = now - d;
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return `${Math.floor(diff/60000)}m ago`;
+  if (diff < 86400000) return `${Math.floor(diff/3600000)}h ago`;
+  return d.toLocaleDateString('en-SG',{day:'numeric',month:'short'});
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display='block';
+  clearTimeout(t._t); t._t = setTimeout(()=>t.style.display='none',4000);
+}
+
+init();
+</script>
+</body>
+</html>
